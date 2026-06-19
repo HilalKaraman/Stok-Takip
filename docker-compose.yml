@@ -1,0 +1,68 @@
+
+
+services:
+  # PostgreSQL Veritabanı
+  db:
+    image: postgres:16-alpine
+    container_name: stok_takip_db
+    restart: always
+    environment:
+      POSTGRES_DB: stok_takip
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d stok_takip"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Node.js Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: stok_takip_backend
+    restart: always
+    ports:
+      - "5001:5001"
+    environment:
+      NODE_ENV: development
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: stok_takip
+      DB_USER: admin
+      DB_PASSWORD: admin123
+      PORT: 5001
+    volumes:
+      - ./backend/src:/app/src
+      - stok_takip_uploads:/app/uploads
+      - /app/node_modules
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # React Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: stok_takip_frontend
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      VITE_API_URL: http://localhost:5001/api
+    volumes:
+      - ./frontend/src:/app/src
+      - /app/node_modules
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
+  stok_takip_uploads:

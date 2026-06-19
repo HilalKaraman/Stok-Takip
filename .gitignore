@@ -1,0 +1,56 @@
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Node.js dependencies
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Environment variables
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Frontend Build & Caches (Vite/React)
+frontend/dist/
+frontend/dist-ssr/
+frontend/build/
+frontend/.eslintcache
+frontend/coverage/
+
+# Backend
+backend/uploads/
+*.log
+logs/
+pids/
+*.pid
+*.seed
+*.pid.lock
+
+# Database Data (Docker Volumes)
+pg_data/
+db_data/
+postgres_data/
+
+# IDE & Editor files
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Diğer Hassas / Gereksiz Dosyalar
+coverage/
+.nyc_output/
