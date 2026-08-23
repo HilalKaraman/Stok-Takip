@@ -143,6 +143,7 @@ export default function ProductsPage({ globalSearch, onStockChange }) {
                 <tr>
                   <th>Resim</th>
                   <th>Barkod</th>
+                  <th>Parça No</th>
                   <th>Ürün Adı</th>
                   <th>Kategori</th>
                   <th>Marka</th>
@@ -175,6 +176,9 @@ export default function ProductsPage({ globalSearch, onStockChange }) {
                     </td>
                     <td>
                       <span className="table-barcode">{product.barcode}</span>
+                    </td>
+                    <td style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                      {product.part_number || '-'}
                     </td>
                     <td style={{ fontWeight: 600 }}>{product.name}</td>
                     <td>

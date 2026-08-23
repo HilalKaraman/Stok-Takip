@@ -33,6 +33,7 @@ router.get('/', async (req, res, next) => {
       where[Op.or] = [
         { name: { [Op.iLike]: `%${search}%` } },
         { barcode: { [Op.iLike]: `%${search}%` } },
+        { part_number: { [Op.iLike]: `%${search}%` } },
         { description: { [Op.iLike]: `%${search}%` } },
         { compatible_model: { [Op.iLike]: `%${search}%` } },
       ];
@@ -161,13 +162,14 @@ router.post('/', upload.single('image'), async (req, res, next) => {
     const {
       barcode, name, category, brand, compatible_model,
       description, quantity, purchase_price, sale_price,
-      min_stock, location,
+      min_stock, location, part_number,
     } = req.body;
 
     const imageUrl = req.file ? `/uploads/${req.file.filename}` : null;
 
     const product = await Product.create({
       barcode,
+      part_number,
       name,
       category,
       brand,

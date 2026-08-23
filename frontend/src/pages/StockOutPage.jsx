@@ -90,7 +90,7 @@ export default function StockOutPage({ onStockChange }) {
 
           <BarcodeScanner
             onScan={handleScan}
-            placeholder="Stok çıkışı için barkod okutun..."
+            placeholder="Barkod veya parça numarası girin..."
             disabled={loading}
           />
 
@@ -180,6 +180,9 @@ export default function StockOutPage({ onStockChange }) {
               <div className="product-result-header">
                 <h3 className="product-result-name">{product.name}</h3>
                 <span className="product-result-barcode">{product.barcode}</span>
+                {product.part_number && (
+                  <span className="product-result-barcode" style={{ marginLeft: '8px' }}>Parça No: {product.part_number}</span>
+                )}
               </div>
 
               <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap' }}>
@@ -192,6 +195,10 @@ export default function StockOutPage({ onStockChange }) {
                 </div>
 
                 <div className="product-result-grid" style={{ flex: 1, minWidth: '240px' }}>
+                <div className="product-result-item">
+                  <label>Parça No</label>
+                  <span>{product.part_number || '-'}</span>
+                </div>
                 <div className="product-result-item">
                   <label>Kategori</label>
                   <span>{product.category}</span>

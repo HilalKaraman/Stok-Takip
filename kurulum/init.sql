@@ -5,6 +5,7 @@
 CREATE TABLE IF NOT EXISTS products (
     id SERIAL PRIMARY KEY,
     barcode VARCHAR(100) UNIQUE NOT NULL,
+    part_number VARCHAR(100),
     name VARCHAR(255) NOT NULL,
     category VARCHAR(100) DEFAULT 'Genel',
     brand VARCHAR(100),
@@ -46,6 +47,7 @@ CREATE TRIGGER update_products_updated_at
 
 -- Indeksler (Performans)
 CREATE INDEX idx_products_barcode ON products(barcode);
+CREATE INDEX idx_products_part_number ON products(part_number);
 CREATE INDEX idx_products_category ON products(category);
 CREATE INDEX idx_products_name ON products(name);
 CREATE INDEX idx_stock_movements_product_id ON stock_movements(product_id);

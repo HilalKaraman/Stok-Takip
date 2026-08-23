@@ -2,14 +2,20 @@ const express = require('express');
 const router = express.Router();
 const Product = require('../models/Product');
 const StockMovement = require('../models/StockMovement');
+const { Op } = require('sequelize');
 
-// GET /api/barcode/:code - Barkod ile ürün sorgula
+// GET /api/barcode/:code - Barkod veya Parça Numarası ile ürün sorgula
 router.get('/:code', async (req, res, next) => {
   try {
     const { code } = req.params;
 
     const product = await Product.findOne({
-      where: { barcode: code },
+      where: {
+        [Op.or]: [
+          { barcode: code },
+          { part_number: code },
+        ],
+      },
     });
 
     if (!product) {

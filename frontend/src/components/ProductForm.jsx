@@ -9,6 +9,7 @@ const categories = [
 
 const emptyProduct = {
   barcode: '',
+  part_number: '',
   name: '',
   category: 'Genel',
   brand: '',
@@ -31,6 +32,7 @@ export default function ProductForm({ product, onSubmit, onClose }) {
     if (product) {
       setFormData({
         barcode: product.barcode || '',
+        part_number: product.part_number || '',
         name: product.name || '',
         category: product.category || 'Genel',
         brand: product.brand || '',
@@ -136,6 +138,19 @@ export default function ProductForm({ product, onSubmit, onClose }) {
                   placeholder="Barkod numarası"
                   required
                   id="product-barcode"
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Parça Numarası</label>
+                <input
+                  type="text"
+                  name="part_number"
+                  className="form-input"
+                  value={formData.part_number}
+                  onChange={handleChange}
+                  placeholder="Örn: MF-240-YF-001"
+                  id="product-part-number"
                 />
               </div>
 

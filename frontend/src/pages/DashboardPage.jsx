@@ -133,7 +133,7 @@ export default function DashboardPage({ onStockChange }) {
                       <td>
                         <div style={{ fontWeight: 600 }}>{p.name}</div>
                         <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                          {p.brand}
+                          {p.brand}{p.part_number ? ` • ${p.part_number}` : ''}
                         </div>
                       </td>
                       <td>

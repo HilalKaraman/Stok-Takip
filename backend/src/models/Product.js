@@ -15,6 +15,10 @@ const Product = sequelize.define('Product', {
       notEmpty: { msg: 'Barkod boş olamaz' },
     },
   },
+  part_number: {
+    type: DataTypes.STRING(100),
+    allowNull: true,
+  },
   name: {
     type: DataTypes.STRING(255),
     allowNull: false,
