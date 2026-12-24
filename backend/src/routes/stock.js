@@ -1,179 +1,47 @@
 const express = require('express');
+const { assertOwnBranch } = require('../auth');
+const stock = require('../stock');
+const { listMovements } = require('../reports/movements');
+const v = require('../validate');
+
 const router = express.Router();
-const Product = require('../models/Product');
-const StockMovement = require('../models/StockMovement');
-const sequelize = require('../config/db');
 
-// POST /api/stock/in - Stok giriş
-router.post('/in', async (req, res, next) => {
-  const transaction = await sequelize.transaction();
+const common = { productId: v.id, quantity: v.quantity, note: v.optionalText };
+const movement = v.z.object({ ...common, branchId: v.id, type: v.z.enum(['giris', 'cikis']) });
+const transfer = v.z.object({ ...common, fromBranchId: v.id, toBranchId: v.id })
+  .refine((t) => t.fromBranchId !== t.toBranchId, { message: 'Aynı şubeye transfer yapılamaz' });
+const stockCount = v.z.object({ ...common, branchId: v.id, quantity: v.count });
+const settings = v.z.object({
+  productId: v.id, branchId: v.id, minStock: v.count, location: v.optionalText,
+});
+const movementQuery = v.z.object({ branchId: v.id.optional(), page: v.id.default(1) });
 
-  try {
-    const { product_id, barcode, quantity, note } = req.body;
-
-    // Ürünü bul (id veya barkod ile)
-    let product;
-    if (product_id) {
-      product = await Product.findByPk(product_id, { transaction });
-    } else if (barcode) {
-      product = await Product.findOne({ where: { barcode }, transaction });
-    }
-
-    if (!product) {
-      await transaction.rollback();
-      return res.status(404).json({
-        success: false,
-        message: 'Ürün bulunamadı',
-      });
-    }
-
-    if (!quantity || quantity < 1) {
-      await transaction.rollback();
-      return res.status(400).json({
-        success: false,
-        message: 'Miktar en az 1 olmalıdır',
-      });
-    }
-
-    // Stok hareketi oluştur
-    const movement = await StockMovement.create({
-      product_id: product.id,
-      type: 'giris',
-      quantity,
-      note: note || 'Stok girişi',
-    }, { transaction });
-
-    // Ürün stok miktarını güncelle
-    await product.update({
-      quantity: product.quantity + quantity,
-    }, { transaction });
-
-    await transaction.commit();
-
-    res.status(201).json({
-      success: true,
-      message: `${quantity} adet "${product.name}" stoğa eklendi`,
-      data: {
-        movement,
-        product: await Product.findByPk(product.id),
-      },
-    });
-  } catch (err) {
-    await transaction.rollback();
-    next(err);
-  }
+const receiving = v.z.object({
+  branchId: v.id,
+  supplierId: v.id.nullish().transform((value) => value ?? null),
+  method: v.z.enum(['nakit', 'kart', 'havale', 'veresiye']).nullish(),
+  note: v.optionalText,
+  lines: v.z.array(v.z.object({ productId: v.id, quantity: v.quantity, unitCost: v.price }))
+    .min(1, 'Ürün ekleyin').max(200),
 });
 
-// POST /api/stock/out - Stok çıkış
-router.post('/out', async (req, res, next) => {
-  const transaction = await sequelize.transaction();
+// Gövdeyi doğrular, kullanıcının şubesini kontrol eder ve işlemi uygular.
+const stockAction = (schema, branchField, action) => async (req, res) => {
+  const input = v.parse(schema, req.body);
+  assertOwnBranch(req.user, input[branchField]);
+  await action({ ...input, userId: req.user.id });
+  res.status(204).end();
+};
 
-  try {
-    const { product_id, barcode, quantity, note } = req.body;
+router.post('/stock/move', stockAction(movement, 'branchId', stock.recordMovement));
+router.post('/stock/transfer', stockAction(transfer, 'fromBranchId', stock.transferStock));
+router.post('/stock/count', stockAction(stockCount, 'branchId', stock.countStock));
+router.put('/stock/settings', stockAction(settings, 'branchId', stock.saveStockSettings));
 
-    // Ürünü bul (id veya barkod ile)
-    let product;
-    if (product_id) {
-      product = await Product.findByPk(product_id, { transaction });
-    } else if (barcode) {
-      product = await Product.findOne({ where: { barcode }, transaction });
-    }
+router.post('/stock/receive', stockAction(receiving, 'branchId', stock.receiveGoods));
 
-    if (!product) {
-      await transaction.rollback();
-      return res.status(404).json({
-        success: false,
-        message: 'Ürün bulunamadı',
-      });
-    }
-
-    if (!quantity || quantity < 1) {
-      await transaction.rollback();
-      return res.status(400).json({
-        success: false,
-        message: 'Miktar en az 1 olmalıdır',
-      });
-    }
-
-    // Yeterli stok var mı kontrol et
-    if (product.quantity < quantity) {
-      await transaction.rollback();
-      return res.status(400).json({
-        success: false,
-        message: `Yetersiz stok! Mevcut: ${product.quantity}, İstenen: ${quantity}`,
-      });
-    }
-
-    // Stok hareketi oluştur
-    const movement = await StockMovement.create({
-      product_id: product.id,
-      type: 'cikis',
-      quantity,
-      note: note || 'Stok çıkışı',
-    }, { transaction });
-
-    // Ürün stok miktarını güncelle
-    await product.update({
-      quantity: product.quantity - quantity,
-    }, { transaction });
-
-    await transaction.commit();
-
-    // Düşük stok uyarısı
-    const updatedProduct = await Product.findByPk(product.id);
-    const warning = updatedProduct.quantity <= updatedProduct.min_stock
-      ? `⚠️ Dikkat: "${product.name}" minimum stok seviyesinin altında! (Mevcut: ${updatedProduct.quantity}, Minimum: ${updatedProduct.min_stock})`
-      : null;
-
-    res.status(201).json({
-      success: true,
-      message: `${quantity} adet "${product.name}" stoktan düşüldü`,
-      warning,
-      data: {
-        movement,
-        product: updatedProduct,
-      },
-    });
-  } catch (err) {
-    await transaction.rollback();
-    next(err);
-  }
-});
-
-// GET /api/stock/movements - Stok hareketlerini listele
-router.get('/movements', async (req, res, next) => {
-  try {
-    const { product_id, type, page = 1, limit = 10 } = req.query;
-    const where = {};
-    const offset = (page - 1) * limit;
-
-    if (product_id) where.product_id = product_id;
-    if (type) where.type = type;
-
-    const { count, rows } = await StockMovement.findAndCountAll({
-      where,
-      include: [
-        {
-          model: Product,
-          as: 'product',
-          attributes: ['id', 'barcode', 'name', 'category', 'quantity'],
-        },
-      ],
-      order: [['created_at', 'DESC']],
-      limit: parseInt(limit),
-      offset: parseInt(offset)
-    });
-
-    res.json({
-      success: true,
-      data: rows,
-      totalCount: count,
-      totalPages: Math.ceil(count / limit),
-      currentPage: parseInt(page)
-    });
-  } catch (err) {
-    next(err);
-  }
+router.get('/movements', async (req, res) => {
+  res.json(await listMovements(v.parse(movementQuery, req.query)));
 });
 
 module.exports = router;

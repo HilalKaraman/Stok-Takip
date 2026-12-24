@@ -1,33 +1,20 @@
-import React from 'react';
-import ReactDOM from 'react-dom/client';
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
-import App from './App';
+import '@fontsource-variable/inter';
 import './index.css';
+import App from './App';
+import { applyStoredTheme } from './lib/theme';
 
-ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode>
+applyStoredTheme();
+
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
     <BrowserRouter>
       <App />
-      <Toaster
-        position="top-right"
-        toastOptions={{
-          duration: 3000,
-          style: {
-            background: 'rgba(30, 34, 46, 0.95)',
-            color: '#e2e8f0',
-            border: '1px solid rgba(99, 179, 237, 0.2)',
-            backdropFilter: 'blur(12px)',
-            fontFamily: 'Inter, sans-serif',
-          },
-          success: {
-            iconTheme: { primary: '#48bb78', secondary: '#1e222e' },
-          },
-          error: {
-            iconTheme: { primary: '#fc8181', secondary: '#1e222e' },
-          },
-        }}
-      />
+      <Toaster position="bottom-center" containerStyle={{ bottom: 'calc(var(--bottom-nav) + 12px)' }}
+        toastOptions={{ className: 'toast', duration: 2000 }} />
     </BrowserRouter>
-  </React.StrictMode>
+  </StrictMode>,
 );
