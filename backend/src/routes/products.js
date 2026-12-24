@@ -1,248 +1,110 @@
 const express = require('express');
+const config = require('../config');
+const db = require('../db');
+const { requireAdmin } = require('../auth');
+const { uploadImage, saveImage } = require('../images');
+const products = require('../products');
+const sheets = require('../sheets');
+const { changePrices } = require('../pricing');
+const { listMovements } = require('../reports/movements');
+const v = require('../validate');
+
 const router = express.Router();
-const Product = require('../models/Product');
-const sequelize = require('../config/db');
-const { Op, fn, col, literal } = require('sequelize');
-const multer = require('multer');
-const path = require('path');
-const crypto = require('crypto');
 
-// Multer yapılandırması
-const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    cb(null, 'uploads/');
-  },
-  filename: function (req, file, cb) {
-    const ext = path.extname(file.originalname);
-    const filename = `${crypto.randomUUID()}${ext}`;
-    cb(null, filename);
-  }
-});
-const upload = multer({ storage: storage });
+const codeList = v.z.string().max(2000).default('')
+  .transform((text) => [...new Set(text.split(/[,;\n]/).map((code) => code.trim()).filter(Boolean))]);
 
-// GET /api/products - Tüm ürünleri listele (arama & filtreleme destekli)
-router.get('/', async (req, res, next) => {
-  try {
-    const { search, category, brand, low_stock, page = 1, limit = 10 } = req.query;
-    const where = {};
-
-    const offset = (page - 1) * limit;
-
-    // Arama (isim, barkod veya açıklamada)
-    if (search) {
-      where[Op.or] = [
-        { name: { [Op.iLike]: `%${search}%` } },
-        { barcode: { [Op.iLike]: `%${search}%` } },
-        { part_number: { [Op.iLike]: `%${search}%` } },
-        { description: { [Op.iLike]: `%${search}%` } },
-        { compatible_model: { [Op.iLike]: `%${search}%` } },
-      ];
-    }
-
-    // Kategori filtresi
-    if (category) {
-      where.category = category;
-    }
-
-    // Marka filtresi
-    if (brand) {
-      where.brand = { [Op.iLike]: `%${brand}%` };
-    }
-
-    // Düşük stok filtresi
-    if (low_stock === 'true') {
-      where[Op.and] = [literal('"quantity" <= "min_stock"')];
-    }
-
-    const { count, rows } = await Product.findAndCountAll({
-      where,
-      order: [['updated_at', 'DESC']],
-      limit: parseInt(limit),
-      offset: parseInt(offset)
-    });
-
-    res.json({
-      success: true,
-      data: rows,
-      totalCount: count,
-      totalPages: Math.ceil(count / limit),
-      currentPage: parseInt(page)
-    });
-  } catch (err) {
-    next(err);
-  }
+const productFields = v.z.object({
+  barcode: v.z.string().trim().max(500).default(''),
+  name: v.requiredText('Ürün adı', 255),
+  partNumber: v.optionalText,
+  category: v.requiredText('Kategori', 100).default('Genel'),
+  brand: v.optionalText,
+  compatibleModel: v.optionalText,
+  description: v.optionalText,
+  altCodes: codeList,
+  supplierId: v.z.preprocess((value) => value || null, v.id.nullable()),
+  purchasePrice: v.price.default(0),
+  salePrice: v.price.default(0),
+  vatRate: v.z.coerce.number().int().min(0).max(100).default(20),
+  removeImage: v.z.string().optional(),
 });
 
-// GET /api/products/stats - İstatistikler (Dashboard için)
-router.get('/stats', async (req, res, next) => {
-  try {
-
-    const totalProducts = await Product.count();
-
-    const totalStockValueResult = await Product.findOne({
-      attributes: [
-        [fn('SUM', literal('quantity * sale_price')), 'totalValue']
-      ],
-      raw: true,
-    });
-    const totalStockValue = totalStockValueResult ? parseFloat(totalStockValueResult.totalValue || 0) : 0;
-
-    const lowStockProducts = await Product.findAll({
-      where: literal('"quantity" <= "min_stock"'),
-      order: [['quantity', 'ASC']],
-    });
-
-    const categories = await Product.findAll({
-      attributes: [
-        'category',
-        [fn('COUNT', col('id')), 'count'],
-        [fn('SUM', col('quantity')), 'total_quantity'],
-      ],
-      group: ['category'],
-      order: [[literal('count'), 'DESC']],
-    });
-
-    res.json({
-      success: true,
-      data: {
-        totalProducts,
-        totalStockValue: totalStockValue || 0,
-        lowStockCount: lowStockProducts.length,
-        lowStockProducts,
-        categories,
-      },
-    });
-  } catch (err) {
-    next(err);
-  }
+const listQuery = v.z.object({
+  search: v.z.string().max(200).default(''),
+  category: v.z.string().max(100).optional(),
+  low: v.z.string().optional(),
+  page: v.id.default(1),
 });
 
-// GET /api/products/categories - Benzersiz kategorileri listele
-router.get('/categories', async (req, res, next) => {
-  try {
-    const categories = await Product.findAll({
-      attributes: ['category'],
-      group: ['category'],
-      order: [['category', 'ASC']],
-    });
-
-    res.json({
-      success: true,
-      data: categories.map((c) => c.category),
-    });
-  } catch (err) {
-    next(err);
-  }
+const lookupQuery = v.z.object({ code: v.requiredText('Kod') });
+const anyText = v.z.string().trim().max(100).optional().transform((value) => value || null);
+const priceChange = v.z.object({
+  category: anyText,
+  brand: anyText,
+  supplierId: v.z.preprocess((value) => value || null, v.id.nullable()),
+  percent: v.z.coerce.number().min(-90).max(500).refine((n) => n !== 0, 'Yüzde sıfır olamaz'),
+  field: v.z.enum(['sale', 'purchase']),
+  round: v.z.boolean().default(false),
+  apply: v.z.boolean().default(false),
 });
 
-// GET /api/products/:id - Tek ürün detayı
-router.get('/:id', async (req, res, next) => {
-  try {
-    const product = await Product.findByPk(req.params.id);
+async function readProductForm(req) {
+  const { removeImage, ...fields } = v.parse(productFields, req.body);
+  const imageFile = await saveImage(req.file);
+  return { ...fields, imageFile: imageFile ?? (removeImage ? null : undefined) };
+}
 
-    if (!product) {
-      return res.status(404).json({
-        success: false,
-        message: 'Ürün bulunamadı',
-      });
-    }
-
-    res.json({
-      success: true,
-      data: product,
-    });
-  } catch (err) {
-    next(err);
-  }
+router.get('/', async (req, res) => {
+  res.json(await products.listProducts(v.parse(listQuery, req.query)));
 });
 
-// POST /api/products - Yeni ürün ekle
-router.post('/', upload.single('image'), async (req, res, next) => {
-  try {
-    const {
-      barcode, name, category, brand, compatible_model,
-      description, quantity, purchase_price, sale_price,
-      min_stock, location, part_number,
-    } = req.body;
-
-    const imageUrl = req.file ? `/uploads/${req.file.filename}` : null;
-
-    const product = await Product.create({
-      barcode,
-      part_number,
-      name,
-      category,
-      brand,
-      compatible_model,
-      description,
-      quantity: quantity || 0,
-      purchase_price: purchase_price || 0,
-      sale_price: sale_price || 0,
-      min_stock: min_stock || 5,
-      location,
-      image_url: imageUrl,
-    });
-
-    res.status(201).json({
-      success: true,
-      message: 'Ürün başarıyla eklendi',
-      data: product,
-    });
-  } catch (err) {
-    next(err);
-  }
+router.get('/lookup', async (req, res) => {
+  res.json(await products.findByCode(v.parse(lookupQuery, req.query).code));
 });
 
-// PUT /api/products/:id - Ürün güncelle
-router.put('/:id', upload.single('image'), async (req, res, next) => {
-  try {
-    const product = await Product.findByPk(req.params.id);
-
-    if (!product) {
-      return res.status(404).json({
-        success: false,
-        message: 'Ürün bulunamadı',
-      });
-    }
-
-    const updateData = { ...req.body };
-    if (req.file) {
-      updateData.image_url = `/uploads/${req.file.filename}`;
-    }
-
-    await product.update(updateData);
-
-    res.json({
-      success: true,
-      message: 'Ürün başarıyla güncellendi',
-      data: product,
-    });
-  } catch (err) {
-    next(err);
-  }
+router.get('/categories', async (req, res) => {
+  res.json(await products.listCategories());
 });
 
-// DELETE /api/products/:id - Ürün sil
-router.delete('/:id', async (req, res, next) => {
-  try {
-    const product = await Product.findByPk(req.params.id);
+router.get('/export', async (req, res) => {
+  res.attachment('urunler.csv').type('text/csv; charset=utf-8').send(await sheets.exportProducts());
+});
 
-    if (!product) {
-      return res.status(404).json({
-        success: false,
-        message: 'Ürün bulunamadı',
-      });
-    }
+router.post('/import', requireAdmin, sheets.uploadSheet, async (req, res) => {
+  res.json(await sheets.importProducts(req.file, req.user.id));
+});
 
-    await product.destroy();
+router.post('/prices', requireAdmin, async (req, res) => {
+  res.json(await changePrices(v.parse(priceChange, req.body)));
+});
 
-    res.json({
-      success: true,
-      message: 'Ürün başarıyla silindi',
-    });
-  } catch (err) {
-    next(err);
-  }
+router.get('/:id', async (req, res) => {
+  const productId = v.parse(v.id, req.params.id);
+  const product = await products.getProduct(productId);
+  const { items } = await listMovements({ productId });
+  res.json({ ...product, movements: items.slice(0, config.pageSize) });
+});
+
+router.post('/', uploadImage, async (req, res) => {
+  const fields = await readProductForm(req);
+  res.status(201).json({ id: await db.transaction((client) => products.insertProduct(client, fields)) });
+});
+
+router.put('/:id', uploadImage, async (req, res) => {
+  const productId = v.parse(v.id, req.params.id);
+  const current = await products.getProduct(productId);
+  const fields = await readProductForm(req);
+  await db.transaction((client) => products.updateProduct(
+    client, productId, { ...fields, barcode: fields.barcode || current.barcode }));
+  res.json({ id: productId });
+});
+
+// Ürün silinmez, arşivlenir: stok hareket geçmişi korunur.
+router.delete('/:id', requireAdmin, async (req, res) => {
+  await db.query('UPDATE products SET archived_at = now() WHERE id = $1',
+    [v.parse(v.id, req.params.id)]);
+  res.status(204).end();
 });
 
 module.exports = router;

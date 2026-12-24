@@ -1,68 +1,72 @@
-
+name: stok-takip
 
 services:
-  # PostgreSQL Veritabanı
   db:
     image: postgres:16-alpine
-    container_name: stok_takip_db
-    restart: always
+    restart: unless-stopped
     environment:
-      POSTGRES_DB: stok_takip
-      POSTGRES_USER: admin
-      POSTGRES_PASSWORD: admin123
-    ports:
-      - "5432:5432"
+      POSTGRES_DB: stok
+      POSTGRES_USER: stok
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?.env dosyası yok, önce ./kur.sh çalıştırın}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./backend/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - db_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U admin -d stok_takip"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "stok"]
       interval: 5s
-      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://stok:${DB_PASSWORD}@db:5432/stok
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      BRANCH_NAMES: ${BRANCH_NAMES:-Merkez,Şube 2}
+      UPLOAD_DIR: /data/uploads
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:5000/api/health"]
+      interval: 10s
       retries: 5
 
-  # Node.js Backend API
-  backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: stok_takip_backend
-    restart: always
-    ports:
-      - "5001:5001"
+  web:
+    image: caddy:2-alpine
+    restart: unless-stopped
     environment:
-      NODE_ENV: development
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_NAME: stok_takip
-      DB_USER: admin
-      DB_PASSWORD: admin123
-      PORT: 5001
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
     volumes:
-      - ./backend/src:/app/src
-      - stok_takip_uploads:/app/uploads
-      - /app/node_modules
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      app:
+        condition: service_healthy
+
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    command: ["sh", "/backup.sh"]
+    init: true
+    environment:
+      PGHOST: db
+      PGUSER: stok
+      PGDATABASE: stok
+      PGPASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ./scripts/backup.sh:/backup.sh:ro
+      - uploads:/uploads:ro
+      - ./backups:/backups
     depends_on:
       db:
         condition: service_healthy
 
-  # React Frontend
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: stok_takip_frontend
-    restart: always
-    ports:
-      - "3000:3000"
-    environment:
-      VITE_API_URL: http://localhost:5001/api
-    volumes:
-      - ./frontend/src:/app/src
-      - /app/node_modules
-    depends_on:
-      - backend
-
 volumes:
-  postgres_data:
-  stok_takip_uploads:
+  db_data:
+  uploads:
+  caddy_data:

@@ -1,0 +1,9 @@
+{
+	# IP adresiyle bağlanan cihazlar da sertifika alabilsin.
+	default_sni {$SITE_ADDRESS}
+}
+
+{$SITE_ADDRESS} {
+	encode gzip
+	reverse_proxy app:5000
+}
