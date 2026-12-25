@@ -114,6 +114,8 @@ input.big { font-size: 1.6rem; font-weight: 700; text-align: center; }
 .list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
 .row.wrap { flex-wrap: wrap; }
 .list-search { margin-bottom: 12px; }
+.count-thumb { width: 48px; height: 48px; object-fit: cover; border-radius: var(--radius-small); }
+.count-input { width: 96px; flex-shrink: 0; text-align: center; font-weight: 700; }
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .sub-card { border: 1px solid var(--border); border-radius: var(--radius-small); padding: 12px; margin-bottom: 12px; }
 .action-gap { margin-bottom: 14px; }

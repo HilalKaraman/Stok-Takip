@@ -3,6 +3,7 @@ const db = require('./db');
 const config = require('./config');
 const { HttpError } = require('./errors');
 const { applyChange } = require('./stock');
+const { isReserving } = require('./reservations');
 
 const CLOSED_STATUSES = new Set(['tamamlandi', 'iptal']);
 
@@ -96,13 +97,14 @@ async function insertDocument(client, input, userId) {
 
 // Ürün satırlarının stoğunu düşer ve o anki alış fiyatını maliyet olarak saklar.
 async function consumeStock(client, document, userId) {
+  const usesReservation = isReserving(document);
   const { rows } = await client.query(
     `SELECT id, product_id AS "productId", quantity FROM document_lines
       WHERE document_id = $1 AND product_id IS NOT NULL ORDER BY product_id`, [document.id]);
   for (const line of rows) {
     await applyChange(client, {
       productId: line.productId, branchId: document.branchId, userId,
-      change: -line.quantity, type: 'satis', documentId: document.id,
+      change: -line.quantity, type: 'satis', documentId: document.id, usesReservation,
     });
     await client.query(
       'UPDATE document_lines SET unit_cost = (SELECT purchase_price FROM products WHERE id = $2) WHERE id = $1',
@@ -143,9 +145,32 @@ const updateDocument = (documentId, input) => db.transaction(async (client) => {
 const completeDocument = (documentId, paymentMethod, userId) =>
   db.transaction((client) => finish(client, documentId, paymentMethod, userId));
 
-const cancelDocument = (documentId) => db.transaction(async (client) => {
-  assertOpen(await lockDocument(client, documentId));
-  await client.query("UPDATE documents SET status = 'iptal' WHERE id = $1", [documentId]);
+// Tamamlanmış satışta iade edilmemiş parçalar stoğa geri döner.
+async function restoreStock(client, document, userId) {
+  const { rows } = await client.query(
+    `SELECT product_id AS "productId", quantity - returned_quantity AS change FROM document_lines
+      WHERE document_id = $1 AND product_id IS NOT NULL AND quantity > returned_quantity
+      ORDER BY product_id`, [document.id]);
+  for (const line of rows) {
+    await applyChange(client, {
+      ...line, branchId: document.branchId, userId,
+      type: 'iade', note: 'Satış iptali', documentId: document.id,
+    });
+  }
+}
+
+// Açık belgeyi herkes, tamamlanmış (yanlış girilmiş) satışı yalnızca yönetici iptal eder.
+const cancelDocument = (documentId, user) => db.transaction(async (client) => {
+  const document = await lockDocument(client, documentId);
+  if (document.status === 'tamamlandi') {
+    if (user.role !== 'admin') throw new HttpError(403, 'Tamamlanan satışı yalnızca yönetici iptal eder');
+    await restoreStock(client, document, user.id);
+  } else {
+    assertOpen(document);
+  }
+  await client.query(
+    "UPDATE documents SET status = 'iptal', cancelled_at = now(), cancelled_by = $2 WHERE id = $1",
+    [documentId, user.id]);
 });
 
 async function returnLine(client, document, { lineId, quantity }, userId) {

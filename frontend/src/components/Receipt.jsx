@@ -1,9 +1,10 @@
 // Kapanmış belgenin yazdırılabilir görünümü ve iade işlemi.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Printer, Undo2 } from 'lucide-react';
+import { Ban, Printer, Undo2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAction } from '../lib/hooks';
+import { useSession } from '../lib/session';
 import { formValues } from '../lib/format';
 import { KIND_LABELS } from '../lib/labels';
 import { blockEnter, Field, Modal, PageHeader, StatusBadge } from './ui';
@@ -35,14 +36,27 @@ function ReturnDialog({ document, onClose, onDone }) {
   );
 }
 
+// Yanlış girilen satışın iptali (yalnızca yönetici).
+function CancelSaleButton({ document, onDone }) {
+  const [isBusy, run] = useAction();
+  const cancel = async () => {
+    const question = 'Satış iptal edilsin mi? Parçalar stoğa döner, tutar ciro ve veresiyeden düşer.';
+    if (!window.confirm(question)) return;
+    if (await run(() => api.post(`/documents/${document.id}/cancel`), 'Satış iptal edildi')) onDone();
+  };
+  return <button className="btn danger" disabled={isBusy} onClick={cancel}><Ban /> Satışı iptal et</button>;
+}
+
 export default function Receipt({ document, canReturn, onChanged }) {
   const [isReturning, setReturning] = useState(false);
   const hasReturnable = document.status === 'tamamlandi' && document.lines.some(returnable);
+  const { isAdmin } = useSession();
   return (
     <>
       <PageHeader title={`${KIND_LABELS[document.kind]} #${document.id}`} back>
         <StatusBadge status={document.status} />
         {canReturn && hasReturnable && <button className="btn" onClick={() => setReturning(true)}><Undo2 /> İade al</button>}
+        {isAdmin && document.status === 'tamamlandi' && <CancelSaleButton document={document} onDone={onChanged} />}
         <button className="btn" onClick={() => window.print()}><Printer /> Yazdır / PDF</button>
         <Link className="btn primary" to="/sale">Yeni satış</Link>
       </PageHeader>

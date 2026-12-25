@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import {
-  BarChart3, Factory, History, House, Menu, Package, PackagePlus, ReceiptText, Settings,
+  BarChart3, ClipboardCheck, Factory, History, House, Menu, Package, PackagePlus, ReceiptText, Settings,
   ShoppingCart, Truck, Users, Wallet, Wrench,
 } from 'lucide-react';
 import logo from '../assets/logo.png';
@@ -20,6 +20,7 @@ export const NAV_GROUPS = [
   { title: 'Depo', links: [
     { to: '/receiving', label: 'Mal kabul', Icon: PackagePlus },
     { to: '/reorder', label: 'Sipariş listesi', Icon: Truck },
+    { to: '/count', label: 'Sayım', Icon: ClipboardCheck },
     { to: '/movements', label: 'Stok hareketleri', Icon: History },
     { to: '/suppliers', label: 'Tedarikçiler', Icon: Factory },
   ] },

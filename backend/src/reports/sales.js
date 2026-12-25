@@ -16,6 +16,7 @@ const SALE_EVENTS = `
       FROM returns r
       JOIN document_lines l ON l.id = r.line_id
       JOIN documents d ON d.id = l.document_id
+     WHERE d.status = 'tamamlandi'
   ), period AS (
     SELECT *, (at AT TIME ZONE $4)::date AS day FROM events
      WHERE (at AT TIME ZONE $4)::date BETWEEN $1::date AND $2::date

@@ -39,7 +39,7 @@ export default function Paper({ document }) {
         <div className="grow">
           {document.companyName && <h1>{document.companyName}</h1>}
           <small>{[document.branchAddress, document.branchPhone].filter(Boolean).join(' · ')}</small>
-          <h2>{paperTitle(document)} #{document.id}</h2>
+          <h2>{paperTitle(document)} #{document.id}{document.status === 'iptal' && ' · İPTAL'}</h2>
           <small>{document.branchName} · {formatDate(document.completedAt ?? document.createdAt)} · {document.username}</small>
           {document.technician && <small>Usta: {document.technician}</small>}
         </div>

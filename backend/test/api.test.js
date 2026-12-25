@@ -380,6 +380,56 @@ test('KDV kapatılınca yeni belge satırları KDV içermez', async () => {
   assert.equal(await newLineRate(), 20);
 });
 
+test('açık iş emri parçayı ayırır; teslimde kullanılır', async () => {
+  const id = await addProduct({ name: 'Ayrılan', barcode: 'AY1' }, 3);
+  const order = (status) => call(admin, 'POST', '/documents',
+    { kind: 'servis', status, branchId: BRANCH_A, lines: [line(id, 2, 10)] });
+  const sell = (quantity) => call(admin, 'POST', '/documents',
+    { kind: 'satis', branchId: BRANCH_A, lines: [line(id, quantity, 10)], paymentMethod: 'nakit' });
+  await order('teklif');
+  const first = (await order('acik')).body.id;
+  assert.equal((await call(admin, 'GET', `/products/${id}`)).body.stocks[0].reserved, 2);
+  assert.equal((await sell(2)).status, 409);
+  assert.equal((await sell(1)).status, 201);
+  assert.equal(await stockOf(id), 2);
+  await order('beklemede');
+  assert.equal((await call(admin, 'POST', `/documents/${first}/complete`, { paymentMethod: 'nakit' })).status, 204);
+  assert.equal(await stockOf(id), 0);
+});
+
+test('yönetici yanlış satışı iptal eder; stok, ciro ve bakiye geri döner', async () => {
+  const id = await addProduct({ name: 'Yanlış', barcode: 'YN1' }, 5);
+  const customerId = (await call(admin, 'POST', '/customers', { name: 'İptal Müşterisi' })).body.id;
+  const day = await today();
+  const revenue = async () => (await call(admin, 'GET', `/reports/sales?from=${day}&to=${day}`)).body.revenue;
+  const before = await revenue();
+  const sale = (await call(admin, 'POST', '/documents',
+    { kind: 'satis', branchId: BRANCH_A, customerId, lines: [line(id, 3, 100)], paymentMethod: 'veresiye' })).body.id;
+  const { lines } = (await call(admin, 'GET', `/documents/${sale}`)).body;
+  await call(admin, 'POST', `/documents/${sale}/return`, { lines: [{ lineId: lines[0].id, quantity: 1 }] });
+  assert.equal((await call(staff, 'POST', `/documents/${sale}/cancel`)).status, 403);
+  assert.equal((await call(admin, 'POST', `/documents/${sale}/cancel`)).status, 204);
+  assert.equal(await stockOf(id), 5);
+  assert.equal(await revenue(), before);
+  assert.equal((await call(admin, 'GET', `/customers/${customerId}`)).body.balance, 0);
+  assert.equal((await call(admin, 'POST', `/documents/${sale}/cancel`)).status, 409);
+});
+
+test('toplu sayım hepsini birlikte uygular; arada stok değiştiyse hiçbirini', async () => {
+  const first = await addProduct({ name: 'Say1', barcode: 'SY1' }, 4);
+  const second = await addProduct({ name: 'Say2', barcode: 'SY2' }, 4);
+  const count = (lines) => call(admin, 'POST', '/stock/count-bulk', { branchId: BRANCH_A, lines });
+  const stale = await count([
+    { productId: first, quantity: 9, expected: 4 }, { productId: second, quantity: 1, expected: 3 }]);
+  assert.equal(stale.status, 409);
+  assert.equal(await stockOf(first), 4);
+  assert.equal((await count([
+    { productId: first, quantity: 9, expected: 4 }, { productId: second, quantity: 0, expected: 4 }])).status, 204);
+  assert.deepEqual([await stockOf(first), await stockOf(second)], [9, 0]);
+  const sheet = (await call(admin, 'GET', `/stock/count-sheet?branchId=${BRANCH_A}`)).body;
+  assert.equal(sheet.find((row) => row.id === first).quantity, 9);
+});
+
 test('pasifleştirilen kullanıcının oturumu kapanır', async () => {
   const users = (await call(admin, 'GET', '/users')).body;
   const staffId = users.find((u) => u.username === 'sube-b').id;

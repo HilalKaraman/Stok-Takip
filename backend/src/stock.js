@@ -1,5 +1,6 @@
 const db = require('./db');
 const { HttpError } = require('./errors');
+const { reservedSql } = require('./reservations');
 
 async function assertActiveProduct(client, productId) {
   const { rowCount } = await client.query(
@@ -22,12 +23,23 @@ async function lockStock(client, productId, branchId) {
   return rows[0].quantity;
 }
 
+// Sayım gerçeği kaydeder, iş emri teslimi de ayrılmış parçayı kullanır: ikisi ayrılanı yok sayar.
+async function reservedFor(client, { productId, branchId, change, type, usesReservation }) {
+  if (change > 0 || type === 'sayim' || usesReservation) return 0;
+  const { rows } = await client.query(`SELECT ${reservedSql('$1', '$2')} AS reserved`, [productId, branchId]);
+  return rows[0].reserved;
+}
+
+function assertEnough(current, reserved, change) {
+  if (current + change >= reserved) return;
+  const held = reserved ? `, iş emrinde ayrılan: ${reserved}` : '';
+  throw new HttpError(409, `Yetersiz stok! Mevcut: ${current}${held}, istenen: ${-change}`);
+}
+
 async function applyChange(client, movement) {
   const { productId, branchId, change } = movement;
   const current = await lockStock(client, productId, branchId);
-  if (current + change < 0) {
-    throw new HttpError(409, `Yetersiz stok! Mevcut: ${current}, istenen: ${-change}`);
-  }
+  assertEnough(current, await reservedFor(client, movement), change);
   await client.query(
     'UPDATE stock SET quantity = quantity + $3 WHERE product_id = $1 AND branch_id = $2',
     [productId, branchId, change],
@@ -74,6 +86,29 @@ async function setQuantity(client, { productId, branchId, userId, quantity, note
 const countStock = (input) =>
   inProductTransaction(input.productId, (client) => setQuantity(client, input));
 
+const countSheet = (branchId) => db.query(
+  `SELECT p.id, p.name, p.barcode, p.part_number AS "partNumber", s.location,
+          COALESCE(s.quantity, 0) AS quantity,
+          CASE WHEN p.image_file IS NOT NULL THEN '/api/uploads/' || p.image_file END AS "imageUrl"
+     FROM products p LEFT JOIN stock s ON s.product_id = p.id AND s.branch_id = $1
+    WHERE p.archived_at IS NULL
+    ORDER BY s.location NULLS LAST, p.name, p.id`, [branchId]);
+
+// Toplu sayım: sayılırken stoğu değişen parça varsa hiçbir satır uygulanmaz.
+function countMany({ branchId, userId, lines }) {
+  const ordered = [...lines].sort((first, second) => first.productId - second.productId);
+  return db.transaction(async (client) => {
+    for (const { productId, quantity, expected } of ordered) {
+      await assertActiveProduct(client, productId);
+      if (await lockStock(client, productId, branchId) !== expected) {
+        const { rows } = await client.query('SELECT name FROM products WHERE id = $1', [productId]);
+        throw new HttpError(409, `${rows[0].name}: sayım sırasında stok değişti, yeniden sayın`);
+      }
+      await setQuantity(client, { productId, branchId, userId, quantity, note: 'Toplu sayım' });
+    }
+  });
+}
+
 // Mal kabul: stok girer ve alış fiyatı son alışa göre güncellenir. Ya hepsi ya hiçbiri.
 function receiveGoods({ branchId, userId, note, lines, supplierId, method }) {
   if (method === 'veresiye' && !supplierId) throw new HttpError(400, 'Veresiye alış için tedarikçi seçin');
@@ -107,5 +142,5 @@ function saveStockSettings({ productId, branchId, minStock, location }) {
 
 module.exports = {
   applyChange, setQuantity, recordMovement, transferStock, countStock, receiveGoods,
-  saveStockSettings,
+  saveStockSettings, countSheet, countMany,
 };

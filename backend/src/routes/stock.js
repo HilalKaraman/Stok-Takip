@@ -11,6 +11,11 @@ const movement = v.z.object({ ...common, branchId: v.id, type: v.z.enum(['giris'
 const transfer = v.z.object({ ...common, fromBranchId: v.id, toBranchId: v.id })
   .refine((t) => t.fromBranchId !== t.toBranchId, { message: 'Aynı şubeye transfer yapılamaz' });
 const stockCount = v.z.object({ ...common, branchId: v.id, quantity: v.count });
+const bulkCount = v.z.object({
+  branchId: v.id,
+  lines: v.z.array(v.z.object({ productId: v.id, quantity: v.count, expected: v.count }))
+    .min(1, 'Sayılan ürün yok').max(1000),
+});
 const settings = v.z.object({
   productId: v.id, branchId: v.id, minStock: v.count, location: v.optionalText,
 });
@@ -36,6 +41,10 @@ const stockAction = (schema, branchField, action) => async (req, res) => {
 router.post('/stock/move', stockAction(movement, 'branchId', stock.recordMovement));
 router.post('/stock/transfer', stockAction(transfer, 'fromBranchId', stock.transferStock));
 router.post('/stock/count', stockAction(stockCount, 'branchId', stock.countStock));
+router.post('/stock/count-bulk', stockAction(bulkCount, 'branchId', stock.countMany));
+router.get('/stock/count-sheet', async (req, res) => {
+  res.json(await stock.countSheet(v.parse(v.id, req.query.branchId)));
+});
 router.put('/stock/settings', stockAction(settings, 'branchId', stock.saveStockSettings));
 
 router.post('/stock/receive', stockAction(receiving, 'branchId', stock.receiveGoods));

@@ -82,7 +82,7 @@ router.post('/:id/complete', async (req, res) => {
 });
 
 router.post('/:id/cancel', async (req, res) => {
-  await documents.cancelDocument(await ownDocumentId(req));
+  await documents.cancelDocument(await ownDocumentId(req), req.user);
   res.status(204).end();
 });
 

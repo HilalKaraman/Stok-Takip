@@ -34,6 +34,9 @@ Güncelleme: `git pull && ./kur.sh`
 - **Toplu fiyat (yönetici):** Ürünler → Toplu fiyat; kategori, marka veya tedarikçiye yüzde zam/indirim, önce önizlenir.
 - **Tedarikçiler ve giderler:** mal kabulde ödeme türü "Veresiye" seçilirse borç yazılır; ödemeler ve giderler kaydedilir.
 - **Usta ve iş fotoğrafı:** iş emrine usta adı ve fotoğraf eklenir.
+- **Parça ayırma:** açık veya beklemedeki iş emrinin parçaları satış, çıkış ve transferde kullanılamaz (teklif ayırmaz).
+- **Satış iptali (yönetici):** tamamlanmış satışta "Satışı iptal et"; stok, ciro ve veresiye geri alınır, kayıt "İptal" olarak kalır.
+- **Toplu sayım:** Sayım menüsünde rafı seçin, okutun veya adedi yazın, "Sayımı uygula".
 - **Toplu yükleme:** Ürünler → Dışa aktar ile örnek dosyayı indirin, Excel'de doldurup "Excel yükle" ile geri verin.
   `Stok <şube adı>` sütunu o şubenin adedini yazar. Barkodların Excel'de metin biçiminde kalmasına dikkat edin.
 - Kamera yalnızca HTTPS adresinde açılır. Telefonda "Ana ekrana ekle" ile uygulama gibi kullanılır.

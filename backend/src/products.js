@@ -1,6 +1,7 @@
 const db = require('./db');
 const config = require('./config');
 const { HttpError } = require('./errors');
+const { reservedSql } = require('./reservations');
 
 // Her ürün, tüm şubelerin stok bilgisiyle birlikte döner.
 const SELECT_PRODUCTS = `
@@ -14,6 +15,7 @@ const SELECT_PRODUCTS = `
                     'branchName', b.name,
                     'quantity', COALESCE(s.quantity, 0),
                     'minStock', COALESCE(s.min_stock, 5),
+                    'reserved', ${reservedSql('p.id', 'b.id')},
                     'location', s.location) ORDER BY b.id)
             FROM branches b
             LEFT JOIN stock s ON s.branch_id = b.id AND s.product_id = p.id) AS stocks

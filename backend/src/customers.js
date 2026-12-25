@@ -4,11 +4,11 @@ const { HttpError } = require('./errors');
 // Bakiye = veresiye satışlar − veresiyeden iadeler − tahsilatlar.
 const BALANCE = `
   (COALESCE((SELECT sum(d.total) FROM documents d
-              WHERE d.customer_id = c.id AND d.payment_method = 'veresiye'), 0)
+              WHERE d.customer_id = c.id AND d.payment_method = 'veresiye' AND d.status = 'tamamlandi'), 0)
  - COALESCE((SELECT sum(r.quantity * l.unit_price) FROM returns r
               JOIN document_lines l ON l.id = r.line_id
               JOIN documents d ON d.id = l.document_id
-             WHERE d.customer_id = c.id AND d.payment_method = 'veresiye'), 0)
+             WHERE d.customer_id = c.id AND d.payment_method = 'veresiye' AND d.status = 'tamamlandi'), 0)
  - COALESCE((SELECT sum(amount) FROM payments WHERE customer_id = c.id), 0))::float`;
 
 const SELECT_CUSTOMERS = `

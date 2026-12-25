@@ -27,6 +27,7 @@ function StockPanel({ stocks }) {
           <span>{stock.branchName}</span>
           <strong className={stockTone(stock)}>{stock.quantity}</strong>
           <small>{stock.location ? `Raf: ${stock.location}` : 'Raf belirtilmedi'}</small>
+          {stock.reserved > 0 && <small className="danger">{stock.reserved} adet iş emrinde ayrılmış</small>}
         </div>
       ))}
     </div>

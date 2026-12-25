@@ -209,3 +209,7 @@ CREATE TABLE IF NOT EXISTS company (
 
 -- KDV mükellefi olmayan işletme için kapatılır; yeni belge satırları %0 ile kaydedilir.
 ALTER TABLE company ADD COLUMN IF NOT EXISTS vat_enabled BOOLEAN NOT NULL DEFAULT TRUE;
+
+-- Tamamlanmış satışın iptali: kimin, ne zaman yaptığı saklanır.
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMPTZ;
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS cancelled_by INTEGER REFERENCES users(id);

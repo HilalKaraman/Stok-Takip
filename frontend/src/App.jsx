@@ -24,6 +24,7 @@ import MorePage from './pages/MorePage';
 import SuppliersPage from './pages/SuppliersPage';
 import SupplierPage from './pages/SupplierPage';
 import ExpensesPage from './pages/ExpensesPage';
+import CountPage from './pages/CountPage';
 
 const ROUTES = {
   '/': <HomePage />,
@@ -45,6 +46,7 @@ const ROUTES = {
   '/suppliers': <SuppliersPage />,
   '/suppliers/:id': <SupplierPage />,
   '/expenses': <ExpensesPage />,
+  '/count': <CountPage />,
   '/labels': <LabelsPage />,
   '/settings': <SettingsPage />,
   '/more': <MorePage />,
