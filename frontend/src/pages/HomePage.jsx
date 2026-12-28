@@ -47,16 +47,21 @@ function Dashboard({ overview }) {
   );
 }
 
-export default function HomePage() {
-  const { user } = useSession();
+// Ciro ve istatistikler yalnızca yöneticiye gösterilir.
+function Overview() {
   const { data, error } = useLoad('/reports/overview');
+  return data ? <Dashboard overview={data} /> : <Loading error={error} />;
+}
+
+export default function HomePage() {
+  const { user, isAdmin } = useSession();
   return (
     <>
       <PageHeader title={`Merhaba, ${user.username}`} subtitle="Bugün ne yapıyoruz?" />
       <div className="quick-actions">
         {QUICK_ACTIONS.map(({ to, label, Icon }) => <Link key={to} to={to}><Icon />{label}</Link>)}
       </div>
-      {data ? <Dashboard overview={data} /> : <Loading error={error} />}
+      {isAdmin && <Overview />}
     </>
   );
 }

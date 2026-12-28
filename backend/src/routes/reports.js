@@ -1,4 +1,5 @@
 const express = require('express');
+const { requireAdmin } = require('../auth');
 const { getSalesReport } = require('../reports/sales');
 const inventory = require('../reports/inventory');
 const v = require('../validate');
@@ -12,14 +13,14 @@ const DEFAULT_DEAD_STOCK_DAYS = 90;
 const reorderQuery = v.z.object({ branchId: v.id.optional() });
 const deadStockQuery = v.z.object({ days: v.id.default(DEFAULT_DEAD_STOCK_DAYS) });
 
+router.use(requireAdmin);
+
 router.get('/overview', async (req, res) => {
   res.json(await inventory.getOverview());
 });
 
-// Kâr bilgisi yalnızca yöneticiye gönderilir.
 router.get('/sales', async (req, res) => {
-  const { profit, ...report } = await getSalesReport(v.parse(salesQuery, req.query));
-  res.json(req.user.role === 'admin' ? { ...report, profit } : report);
+  res.json(await getSalesReport(v.parse(salesQuery, req.query)));
 });
 
 router.get('/reorder', async (req, res) => {

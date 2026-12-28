@@ -1,5 +1,5 @@
 const express = require('express');
-const { assertOwnBranch } = require('../auth');
+const { assertOwnBranch, requireAdmin } = require('../auth');
 const stock = require('../stock');
 const { listMovements } = require('../reports/movements');
 const v = require('../validate');
@@ -47,9 +47,17 @@ router.get('/stock/count-sheet', async (req, res) => {
 });
 router.put('/stock/settings', stockAction(settings, 'branchId', stock.saveStockSettings));
 
-router.post('/stock/receive', stockAction(receiving, 'branchId', stock.receiveGoods));
+// Tedarikçi, ödeme ve alış fiyatı yöneticiye aittir: personel yalnızca adet girer.
+function hidePurchasingFromStaff(req, res, next) {
+  if (req.user.role === 'admin') return next();
+  const lines = Array.isArray(req.body?.lines) ? req.body.lines.map((line) => ({ ...line, unitCost: 0 })) : [];
+  req.body = { ...req.body, lines, supplierId: null, method: null };
+  next();
+}
 
-router.get('/movements', async (req, res) => {
+router.post('/stock/receive', hidePurchasingFromStaff, stockAction(receiving, 'branchId', stock.receiveGoods));
+
+router.get('/movements', requireAdmin, async (req, res) => {
   res.json(await listMovements(v.parse(movementQuery, req.query)));
 });
 

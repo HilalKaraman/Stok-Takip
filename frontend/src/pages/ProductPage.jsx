@@ -60,7 +60,7 @@ function Details({ product }) {
     Marka: product.brand,
     'Uyumlu model': product.compatibleModel,
     Tedarikçi: product.supplierName,
-    'Alış fiyatı': formatMoney(product.purchasePrice),
+    'Alış fiyatı': product.purchasePrice !== undefined && formatMoney(product.purchasePrice),
     'Satış fiyatı': formatMoney(product.salePrice),
     KDV: `%${product.vatRate} (fiyata dahil)`,
     Açıklama: product.description,
@@ -112,8 +112,12 @@ export default function ProductPage() {
         </div>
       </div>
       <section className="card"><h2>Bilgiler</h2><Details product={product} /></section>
-      <h2>Son hareketler</h2>
-      <MovementList movements={product.movements} showProduct={false} />
+      {product.movements && (
+        <>
+          <h2>Son hareketler</h2>
+          <MovementList movements={product.movements} showProduct={false} />
+        </>
+      )}
       {action && <StockDialog action={action} product={product} onClose={() => setAction(null)} onSaved={saved} />}
     </>
   );

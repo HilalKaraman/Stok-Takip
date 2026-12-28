@@ -89,7 +89,7 @@ export default function ProductsPage() {
       <PageHeader title={q ? `“${q}” sonuçları` : 'Ürünler'} subtitle={data && `${data.total} ürün`}>
         {isAdmin && <button className="btn" onClick={() => setPricing(true)}><Percent /> Toplu fiyat</button>}
         {isAdmin && <ImportButton onImported={reload} />}
-        <a className="btn" href="/api/products/export"><Download /> Dışa aktar</a>
+        {isAdmin && <a className="btn" href="/api/products/export"><Download /> Dışa aktar</a>}
         {data?.items.length > 0 && (
           <Link className="btn" to={`/labels?ids=${data.items.map((p) => p.id).join(',')}`}><QrCode /> Etiket</Link>
         )}

@@ -36,11 +36,13 @@ function Line({ line, priceLabel, onChange, onRemove }) {
         <StockWarning line={line} branchId={branchId} />
       </div>
       <Stepper value={line.quantity} label={line.description} onChange={(quantity) => onChange({ quantity })} />
-      <label className="line-price">
-        <span>{priceLabel}</span>
-        <input type="number" min="0" step="0.01" inputMode="decimal" value={line.unitPrice}
-          onChange={(event) => onChange({ unitPrice: Number(event.target.value) })} />
-      </label>
+      {priceLabel && (
+        <label className="line-price">
+          <span>{priceLabel}</span>
+          <input type="number" min="0" step="0.01" inputMode="decimal" value={line.unitPrice}
+            onChange={(event) => onChange({ unitPrice: Number(event.target.value) })} />
+        </label>
+      )}
       <button type="button" className="btn icon ghost" onClick={onRemove} aria-label={`${line.description} sil`}>
         <Trash2 />
       </button>

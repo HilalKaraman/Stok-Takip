@@ -9,7 +9,7 @@ import { useSession } from '../lib/session';
 import { ScanContext } from '../lib/scan';
 import ScanBar from './ScanBar';
 
-export const NAV_GROUPS = [
+const NAV_GROUPS = [
   { title: 'Günlük', links: [
     { to: '/', label: 'Ana sayfa', Icon: House, isMain: true },
     { to: '/sale', label: 'Satış', Icon: ShoppingCart, isMain: true },
@@ -19,18 +19,21 @@ export const NAV_GROUPS = [
   ] },
   { title: 'Depo', links: [
     { to: '/receiving', label: 'Mal kabul', Icon: PackagePlus },
-    { to: '/reorder', label: 'Sipariş listesi', Icon: Truck },
+    { to: '/reorder', label: 'Sipariş listesi', Icon: Truck, adminOnly: true },
     { to: '/count', label: 'Sayım', Icon: ClipboardCheck },
-    { to: '/movements', label: 'Stok hareketleri', Icon: History },
-    { to: '/suppliers', label: 'Tedarikçiler', Icon: Factory },
+    { to: '/movements', label: 'Stok hareketleri', Icon: History, adminOnly: true },
+    { to: '/suppliers', label: 'Tedarikçiler', Icon: Factory, adminOnly: true },
   ] },
   { title: 'Yönetim', links: [
-    { to: '/sales', label: 'Satış geçmişi', Icon: ReceiptText },
-    { to: '/expenses', label: 'Giderler', Icon: Wallet },
-    { to: '/reports', label: 'Raporlar', Icon: BarChart3 },
+    { to: '/sales', label: 'Satış geçmişi', Icon: ReceiptText, adminOnly: true },
+    { to: '/expenses', label: 'Giderler', Icon: Wallet, adminOnly: true },
+    { to: '/reports', label: 'Raporlar', Icon: BarChart3, adminOnly: true },
     { to: '/settings', label: 'Ayarlar', Icon: Settings },
   ] },
 ];
+
+export const visibleGroups = (isAdmin) => NAV_GROUPS.map((group) =>
+  ({ ...group, links: group.links.filter((link) => isAdmin || !link.adminOnly) }));
 
 const MAIN_LINKS = [
   ...NAV_GROUPS.flatMap((group) => group.links).filter((link) => link.isMain),
@@ -56,12 +59,13 @@ function BranchSwitch() {
 
 export default function Layout({ children }) {
   const scanTarget = useRef(null);
+  const { isAdmin } = useSession();
   return (
     <ScanContext.Provider value={scanTarget}>
       <div className="layout">
         <aside className="sidebar">
           <Link to="/"><img className="sidebar-logo" src={logo} alt="Ana sayfa" /></Link>
-          {NAV_GROUPS.map((group) => (
+          {visibleGroups(isAdmin).map((group) => (
             <nav key={group.title} aria-label={group.title}>
               <p>{group.title}</p>
               {group.links.map((link) => <NavItem key={link.to} {...link} />)}

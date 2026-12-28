@@ -18,21 +18,21 @@ const expenseQuery = v.z.object({
   branchId: v.id.optional(),
 });
 
-router.get('/suppliers', async (req, res) => {
+router.get('/suppliers', requireAdmin, async (req, res) => {
   res.json(await listSuppliers());
 });
 
-router.post('/suppliers', async (req, res) => {
+router.post('/suppliers', requireAdmin, async (req, res) => {
   const { name, phone } = v.parse(supplierFields, req.body);
   res.status(201).json(await db.queryOne(
     'INSERT INTO suppliers (name, phone) VALUES ($1, $2) RETURNING id', [name, phone]));
 });
 
-router.get('/suppliers/:id', async (req, res) => {
+router.get('/suppliers/:id', requireAdmin, async (req, res) => {
   res.json(await getSupplier(v.parse(v.id, req.params.id)));
 });
 
-router.post('/suppliers/:id/payments', async (req, res) => {
+router.post('/suppliers/:id/payments', requireAdmin, async (req, res) => {
   const payment = v.parse(paymentFields, req.body);
   assertOwnBranch(req.user, payment.branchId);
   await db.query(
@@ -42,11 +42,11 @@ router.post('/suppliers/:id/payments', async (req, res) => {
   res.status(201).end();
 });
 
-router.get('/expenses', async (req, res) => {
+router.get('/expenses', requireAdmin, async (req, res) => {
   res.json(await listExpenses(v.parse(expenseQuery, req.query)));
 });
 
-router.post('/expenses', async (req, res) => {
+router.post('/expenses', requireAdmin, async (req, res) => {
   const expense = v.parse(expenseFields, req.body);
   assertOwnBranch(req.user, expense.branchId);
   await db.query(

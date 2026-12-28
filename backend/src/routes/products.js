@@ -49,25 +49,37 @@ const priceChange = v.z.object({
   apply: v.z.boolean().default(false),
 });
 
+const ADMIN_ONLY_FIELDS = ['purchasePrice', 'supplierId', 'supplierName'];
+const isAdmin = (user) => user.role === 'admin';
+
+function visibleTo(user, product) {
+  if (isAdmin(user)) return product;
+  return Object.fromEntries(Object.entries(product).filter(([key]) => !ADMIN_ONLY_FIELDS.includes(key)));
+}
+
 async function readProductForm(req) {
-  const { removeImage, ...fields } = v.parse(productFields, req.body);
+  const { removeImage, ...input } = v.parse(productFields, req.body);
+  // Personelin göremediği alanlar kayıtta olduğu gibi korunur.
+  const fields = visibleTo(req.user, input);
   const imageFile = await saveImage(req.file);
   return { ...fields, imageFile: imageFile ?? (removeImage ? null : undefined) };
 }
 
 router.get('/', async (req, res) => {
-  res.json(await products.listProducts(v.parse(listQuery, req.query)));
+  const page = await products.listProducts(v.parse(listQuery, req.query));
+  res.json({ ...page, items: page.items.map((product) => visibleTo(req.user, product)) });
 });
 
 router.get('/lookup', async (req, res) => {
-  res.json(await products.findByCode(v.parse(lookupQuery, req.query).code));
+  const matches = await products.findByCode(v.parse(lookupQuery, req.query).code);
+  res.json(matches.map((product) => visibleTo(req.user, product)));
 });
 
 router.get('/categories', async (req, res) => {
   res.json(await products.listCategories());
 });
 
-router.get('/export', async (req, res) => {
+router.get('/export', requireAdmin, async (req, res) => {
   res.attachment('urunler.csv').type('text/csv; charset=utf-8').send(await sheets.exportProducts());
 });
 
@@ -81,7 +93,8 @@ router.post('/prices', requireAdmin, async (req, res) => {
 
 router.get('/:id', async (req, res) => {
   const productId = v.parse(v.id, req.params.id);
-  const product = await products.getProduct(productId);
+  const product = visibleTo(req.user, await products.getProduct(productId));
+  if (!isAdmin(req.user)) return res.json(product);
   const { items } = await listMovements({ productId });
   res.json({ ...product, movements: items.slice(0, config.pageSize) });
 });

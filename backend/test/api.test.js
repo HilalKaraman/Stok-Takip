@@ -219,7 +219,7 @@ test('servis iş emri tamamlanana kadar stok düşmez, sonra kilitlenir', async 
   assert.equal((await call(admin, 'GET', '/customers?search=42%20abc')).body[0].id, customer);
 });
 
-test('satış raporu ciro, iade ve kasayı doğru toplar; personel kârı görmez', async () => {
+test('satış raporu ciro, iade ve kasayı doğru toplar; personel raporu göremez', async () => {
   const day = await today();
   const { body } = await call(admin, 'GET', `/reports/sales?from=${day}&to=${day}`);
   // nakit satış 110 (maliyet 20) + servis 800 - iade 100
@@ -230,7 +230,7 @@ test('satış raporu ciro, iade ve kasayı doğru toplar; personel kârı görme
   assert.deepEqual(body.cashIn, [{ method: 'nakit', amount: 310 }]);
   assert.equal(body.daily.length, 2);
   const limited = await call(staff, 'GET', `/reports/sales?from=${day}&to=${day}`);
-  assert.equal('profit' in limited.body, false);
+  assert.equal(limited.status, 403);
 });
 
 test('mal kabul stoğu artırır ve alış fiyatını günceller', async () => {
@@ -442,4 +442,28 @@ test('yeniden başlatma şemayı ve verileri bozmaz', async () => {
   const first = await count();
   await prepareDatabase();
   assert.deepEqual(await count(), first);
+});
+
+test('personel günlük işleri yapar; hesap, geçmiş ve alış bilgisine erişemez', async () => {
+  const account = { username: 'kasiyer', password: 'sifre-1234', branchId: BRANCH_B };
+  await call(admin, 'POST', '/users', account);
+  const cashier = await login('kasiyer', 'sifre-1234');
+  const closed = ['/reports/overview', '/reports/reorder', '/movements', '/suppliers', '/documents',
+    '/documents?kind=satis', '/products/export', '/expenses?month=2026-01'];
+  for (const url of closed) assert.equal((await call(cashier, 'GET', url)).status, 403, url);
+  for (const url of ['/products', '/documents?kind=servis', '/customers', `/stock/count-sheet?branchId=${BRANCH_B}`]) {
+    assert.equal((await call(cashier, 'GET', url)).status, 200, url);
+  }
+
+  const id = await addProduct({ name: 'Gizli maliyet', barcode: 'G1', purchasePrice: '40', salePrice: '90' });
+  const seen = (await call(cashier, 'GET', `/products/${id}`)).body;
+  assert.equal('purchasePrice' in seen, false);
+  assert.equal('movements' in seen, false);
+  assert.equal('purchasePrice' in (await call(cashier, 'GET', '/products/lookup?code=G1')).body[0], false);
+
+  const edit = productForm({ name: 'Yeni ad', salePrice: '95', purchasePrice: '1' });
+  assert.equal((await call(cashier, 'PUT', `/products/${id}`, edit)).status, 200);
+  await call(cashier, 'POST', '/stock/receive',
+    { branchId: BRANCH_B, method: 'nakit', lines: [{ productId: id, quantity: 2, unitCost: 5 }] });
+  assert.equal((await call(admin, 'GET', `/products/${id}`)).body.purchasePrice, 40);
 });

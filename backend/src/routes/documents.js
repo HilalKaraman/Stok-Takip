@@ -1,5 +1,5 @@
 const express = require('express');
-const { assertOwnBranch } = require('../auth');
+const { assertOwnBranch, requireAdmin } = require('../auth');
 const documents = require('../documents');
 const { uploadImage, saveImage } = require('../images');
 const { HttpError } = require('../errors');
@@ -50,7 +50,13 @@ async function ownDocumentId(req) {
   return documentId;
 }
 
-router.get('/', async (req, res) => {
+// Satış geçmişi yöneticiye aittir; personel yalnızca servis işlerini listeler.
+function limitHistoryToAdmin(req, res, next) {
+  if (req.query.kind === 'servis') return next();
+  requireAdmin(req, res, next);
+}
+
+router.get('/', limitHistoryToAdmin, async (req, res) => {
   res.json(await documents.listDocuments(v.parse(listQuery, req.query)));
 });
 

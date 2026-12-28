@@ -1,12 +1,14 @@
 import { Link } from 'react-router-dom';
-import { NAV_GROUPS } from '../components/Layout';
+import { visibleGroups } from '../components/Layout';
+import { useSession } from '../lib/session';
 import { PageHeader } from '../components/ui';
 
 export default function MorePage() {
+  const { isAdmin } = useSession();
   return (
     <>
       <PageHeader title="Menü" />
-      {NAV_GROUPS.map((group) => (
+      {visibleGroups(isAdmin).map((group) => (
         <section key={group.title}>
           <h2>{group.title}</h2>
           <div className="quick-actions">

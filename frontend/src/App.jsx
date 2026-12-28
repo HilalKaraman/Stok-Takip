@@ -35,21 +35,24 @@ const ROUTES = {
   '/products/:id/edit': <ProductFormPage />,
   '/service': <DocumentsPage kind="servis" />,
   '/service/new': <DocumentPage />,
-  '/sales': <DocumentsPage kind="satis" />,
   '/documents/:id': <DocumentPage />,
   '/customers': <CustomersPage />,
   '/customers/:id': <CustomerPage />,
-  '/reports': <ReportsPage />,
   '/receiving': <ReceivingPage />,
+  '/count': <CountPage />,
+  '/labels': <LabelsPage />,
+  '/settings': <SettingsPage />,
+  '/more': <MorePage />,
+};
+
+const ADMIN_ROUTES = {
+  '/sales': <DocumentsPage kind="satis" />,
+  '/reports': <ReportsPage />,
   '/reorder': <ReorderPage />,
   '/movements': <MovementsPage />,
   '/suppliers': <SuppliersPage />,
   '/suppliers/:id': <SupplierPage />,
   '/expenses': <ExpensesPage />,
-  '/count': <CountPage />,
-  '/labels': <LabelsPage />,
-  '/settings': <SettingsPage />,
-  '/more': <MorePage />,
 };
 
 // Personel kendi şubesinde çalışır; yönetici çalıştığı şubeyi üstten seçer.
@@ -91,7 +94,7 @@ export default function App() {
     <SessionContext.Provider value={session}>
       <Layout>
         <Routes>
-          {Object.entries(ROUTES).map(([path, element]) => <Route key={path} path={path} element={element} />)}
+          {Object.entries({ ...ROUTES, ...(session.isAdmin && ADMIN_ROUTES) }).map(([path, element]) => <Route key={path} path={path} element={element} />)}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Layout>

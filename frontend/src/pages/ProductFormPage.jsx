@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Camera, Plus } from 'lucide-react';
 import { api } from '../lib/api';
+import { useSession } from '../lib/session';
 import { useAction, useLoad } from '../lib/hooks';
 import { DEFAULT_VAT_RATE, VAT_RATES } from '../lib/labels';
 import { blockEnter, Field, Loading, PageHeader, ProductImage } from '../components/ui';
@@ -64,6 +65,7 @@ function SupplierField({ product }) {
 }
 
 function ProductForm({ product, onSubmit, isBusy }) {
+  const { isAdmin } = useSession();
   const input = (name, props) => <input name={name} defaultValue={product[name] ?? ''} {...props} />;
   const submit = (event) => {
     event.preventDefault();
@@ -88,8 +90,12 @@ function ProductForm({ product, onSubmit, isBusy }) {
       </Field>
       <Field label="Marka">{input('brand')}</Field>
       <Field label="Uyumlu traktör modeli">{input('compatibleModel')}</Field>
-      <SupplierField product={product} />
-      <Field label="Alış fiyatı (₺)">{input('purchasePrice', { type: 'number', min: 0, step: '0.01' })}</Field>
+      {isAdmin && (
+        <>
+          <SupplierField product={product} />
+          <Field label="Alış fiyatı (₺)">{input('purchasePrice', { type: 'number', min: 0, step: '0.01' })}</Field>
+        </>
+      )}
       <Field label="Satış fiyatı (₺)">{input('salePrice', { type: 'number', min: 0, step: '0.01' })}</Field>
       <Field label="KDV oranı" hint="Fiyatlar KDV dahil girilir">
         <select name="vatRate" defaultValue={product.vatRate ?? DEFAULT_VAT_RATE}>

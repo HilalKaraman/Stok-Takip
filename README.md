@@ -19,6 +19,8 @@ Komut ilk girişte kullanılacak `admin` şifresini yazar. Girişten sonra **Aya
 2. Şube adlarını düzenleyin.
 3. Her şube için personel hesabı açın.
 
+**Personel** satış, servis, müşteri, mal kabul (yalnızca adet), transfer, sayım ve ürün ekleme yapar; rapor, kâr, alış fiyatı, stok hareketleri, satış geçmişi, giderler, sipariş listesi ve tedarikçiler yalnızca **yöneticiye** açıktır.
+
 Güncelleme: `git pull && ./kur.sh`
 
 ## Kullanım
@@ -29,7 +31,7 @@ Güncelleme: `git pull && ./kur.sh`
 - **Servis:** müşteri, traktör, parça ve işçilikle iş emri veya teklif açın. Stok, iş teslim edilip tahsil edilince düşer.
 - **Müşteriler:** veresiye bakiyesi, tahsilat, traktörler ve geçmiş.
 - **Sipariş listesi:** minimum stoğa düşen parçalar tedarikçiye göre; kopyalanır veya WhatsApp'a aktarılır.
-- **Raporlar:** ciro, brüt ve tahmini net kâr (yalnızca yönetici), KDV, giderler, kasaya giren ve çıkan, en çok ve hiç satmayan parçalar.
+- **Raporlar (yönetici):** ciro, brüt ve tahmini net kâr, KDV, giderler, kasaya giren ve çıkan, en çok ve hiç satmayan parçalar.
 - **KDV:** fiyatlar KDV dahil girilir; oran üründe seçilir (varsayılan %20) ve fişte dökümü çıkar.
 - **Toplu fiyat (yönetici):** Ürünler → Toplu fiyat; kategori, marka veya tedarikçiye yüzde zam/indirim, önce önizlenir.
 - **Tedarikçiler ve giderler:** mal kabulde ödeme türü "Veresiye" seçilirse borç yazılır; ödemeler ve giderler kaydedilir.

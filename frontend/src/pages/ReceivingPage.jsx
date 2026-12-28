@@ -13,12 +13,12 @@ import { Empty, Field, PageHeader } from '../components/ui';
 import LineEditor from '../components/LineEditor';
 
 export default function ReceivingPage() {
-  const { branchId, branches } = useSession();
+  const { branchId, branches, isAdmin } = useSession();
   const [lines, setLines] = useStoredState('stok.receiving', []);
   const [note, setNote] = useState('');
   const [supplierId, setSupplierId] = useState('');
   const [method, setMethod] = useState('');
-  const { data: suppliers } = useLoad('/suppliers');
+  const { data: suppliers } = useLoad(isAdmin ? '/suppliers' : null);
   const [isBusy, run] = useAction();
   const navigate = useNavigate();
   const branchName = branches.find((b) => b.id === branchId)?.name;
@@ -32,11 +32,11 @@ export default function ReceivingPage() {
   const receive = async () => {
     const body = {
       branchId, note, supplierId: Number(supplierId) || null, method: method || null,
-      lines: lines.map(({ productId, quantity, unitPrice }) => ({ productId, quantity, unitCost: unitPrice })),
+      lines: lines.map(({ productId, quantity, unitPrice }) => ({ productId, quantity, unitCost: isAdmin ? unitPrice : 0 })),
     };
     if (!await run(() => api.post('/stock/receive', body), 'Mal kabul tamamlandı')) return;
     setLines([]);
-    navigate('/movements');
+    navigate(isAdmin ? '/movements' : '/');
   };
 
   return (
@@ -45,24 +45,28 @@ export default function ReceivingPage() {
       <div className="checkout">
         <section>
           {lines.length
-            ? <LineEditor lines={lines} onChange={setLines} priceLabel="Alış fiyatı" />
+            ? <LineEditor lines={lines} onChange={setLines} priceLabel={isAdmin ? 'Alış fiyatı' : null} />
             : <Empty title="Liste boş"><p><ScanLine /> Gelen parçaları üstteki kutudan okutun.</p></Empty>}
         </section>
         <aside className="card summary">
-          <Field label="Tedarikçi">
-            <select name="supplier" value={supplierId} onChange={(event) => setSupplierId(event.target.value)}>
-              <option value="">Seçilmedi</option>
-              {suppliers?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
-          </Field>
-          <Field label="Ödeme" hint={method === 'veresiye' ? 'Tedarikçiye borç yazılır' : ''}>
-            <select name="method" value={method} onChange={(event) => setMethod(event.target.value)}>
-              <option value="">Kaydetme (yalnızca stok)</option>
-              {Object.entries(PAYMENT_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-            </select>
-          </Field>
+          {isAdmin && (
+            <>
+              <Field label="Tedarikçi">
+                <select name="supplier" value={supplierId} onChange={(event) => setSupplierId(event.target.value)}>
+                  <option value="">Seçilmedi</option>
+                  {suppliers?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+              </Field>
+              <Field label="Ödeme" hint={method === 'veresiye' ? 'Tedarikçiye borç yazılır' : ''}>
+                <select name="method" value={method} onChange={(event) => setMethod(event.target.value)}>
+                  <option value="">Kaydetme (yalnızca stok)</option>
+                  {Object.entries(PAYMENT_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                </select>
+              </Field>
+            </>
+          )}
           <Field label="İrsaliye / not"><input value={note} onChange={(event) => setNote(event.target.value)} /></Field>
-          <div className="total"><span>Alış toplamı</span><strong>{formatMoney(lineTotal(lines))}</strong></div>
+          {isAdmin && <div className="total"><span>Alış toplamı</span><strong>{formatMoney(lineTotal(lines))}</strong></div>}
           <button className="btn primary block large" disabled={isBusy || !lines.length} onClick={receive}>
             Stoğa ekle
           </button>
