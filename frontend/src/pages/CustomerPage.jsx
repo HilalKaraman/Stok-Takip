@@ -6,7 +6,7 @@ import { useAction, useLoad } from '../lib/hooks';
 import { useSession } from '../lib/session';
 import { formatDate, formatMoney, formValues } from '../lib/format';
 import { PAYMENT_LABELS } from '../lib/labels';
-import { Field, Loading, Modal, PageHeader, Tile } from '../components/ui';
+import { Field, Loading, Modal, PageHeader, Tile, Pagination } from '../components/ui';
 import CustomerForm from '../components/CustomerForm';
 import DocumentList from '../components/DocumentList';
 
@@ -57,8 +57,19 @@ function VehicleDialog({ customer, onClose, onSaved }) {
   );
 }
 
+function History({ customerId }) {
+  const [page, setPage] = useState(1);
+  const { data, error } = useLoad('/documents', { customerId, page });
+  if (!data) return <Loading error={error} />;
+  return (
+    <>
+      <DocumentList documents={data.items} />
+      <Pagination page={page} totalPages={data.totalPages} onChange={setPage} />
+    </>
+  );
+}
+
 function Lists({ customer }) {
-  const documents = useLoad('/documents', { customerId: customer.id });
   return (
     <>
       <h2>Traktörler</h2>
@@ -71,7 +82,7 @@ function Lists({ customer }) {
         ))}
       </ul>
       <h2>Satış ve servis geçmişi</h2>
-      {documents.data ? <DocumentList documents={documents.data.items} /> : <Loading error={documents.error} />}
+      <History customerId={customer.id} />
       {customer.payments.length > 0 && <h2>Tahsilatlar</h2>}
       <ul className="list">
         {customer.payments.map((p) => (
