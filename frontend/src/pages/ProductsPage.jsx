@@ -51,8 +51,14 @@ function ImportButton({ onImported }) {
 
 function Filters({ filters, onChange }) {
   const { data: categories } = useLoad('/products/categories');
+  const { branches } = useSession();
   return (
     <div className="filters">
+      <select aria-label="Şube" value={filters.branchId}
+        onChange={(event) => onChange({ branchId: event.target.value })}>
+        <option value="">Tüm şubeler</option>
+        {branches.map((branch) => <option key={branch.id} value={branch.id}>Stokta: {branch.name}</option>)}
+      </select>
       <select aria-label="Kategori" value={filters.category}
         onChange={(event) => onChange({ category: event.target.value })}>
         <option value="">Tüm kategoriler</option>
@@ -71,6 +77,7 @@ function useFilters() {
   const [params, setParams] = useSearchParams();
   const filters = {
     q: params.get('q') ?? '', category: params.get('category') ?? '',
+    branchId: params.get('branchId') ?? '',
     low: params.get('low') ?? '', page: Number(params.get('page')) || 1,
   };
   const change = (next) => setParams(withQuery('', { ...filters, page: 1, ...next }).slice(1));

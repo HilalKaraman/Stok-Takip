@@ -459,6 +459,16 @@ test('müşteri kartı yalnızca o müşterinin belgelerini listeler; personel d
   }
 });
 
+test('ürün listesi şubeye göre süzülür; azalanlar seçili şubeye bakar', async () => {
+  const id = await addProduct({ name: 'Şube süzgeci', barcode: 'SS1' }, 9);
+  const names = async (query) => (await call(admin, 'GET', `/products?search=SS1&${query}`)).body.items.map((p) => p.id);
+  assert.deepEqual(await names(`branchId=${BRANCH_A}`), [id]);
+  assert.deepEqual(await names(`branchId=${BRANCH_B}`), []);
+  assert.deepEqual(await names(`branchId=${BRANCH_A}&low=1`), []);
+  await call(admin, 'POST', '/stock/move', { productId: id, branchId: BRANCH_B, type: 'giris', quantity: 2 });
+  assert.deepEqual(await names(`branchId=${BRANCH_B}&low=1`), [id]);
+});
+
 test('personel günlük işleri yapar; hesap, geçmiş ve alış bilgisine erişemez', async () => {
   const account = { username: 'kasiyer', password: 'sifre-1234', branchId: BRANCH_B };
   await call(admin, 'POST', '/users', account);

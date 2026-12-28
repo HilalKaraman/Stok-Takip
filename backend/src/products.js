@@ -36,17 +36,24 @@ function searchCondition(search, params) {
   }).join('');
 }
 
-function filterCondition({ search = '', category, low }, params) {
+// Şube seçiliyse o şubede stoğu olanlar; "azalanlar" ise seçili (yoksa herhangi bir) şubede azalanlar.
+function stockCondition({ branchId, low }, params) {
+  if (!branchId && !low) return '';
+  const rules = ['s.product_id = p.id', low ? 's.quantity <= s.min_stock' : 's.quantity > 0'];
+  if (branchId) {
+    params.push(branchId);
+    rules.push(`s.branch_id = $${params.length}`);
+  }
+  return ` AND EXISTS (SELECT 1 FROM stock s WHERE ${rules.join(' AND ')})`;
+}
+
+function filterCondition({ search = '', category, ...stockFilters }, params) {
   let condition = searchCondition(search, params);
   if (category) {
     params.push(category);
     condition += ` AND p.category = $${params.length}`;
   }
-  if (low) {
-    condition += ` AND EXISTS (SELECT 1 FROM stock s
-                    WHERE s.product_id = p.id AND s.quantity <= s.min_stock)`;
-  }
-  return condition;
+  return condition + stockCondition(stockFilters, params);
 }
 
 async function listProducts({ page = 1, ...filters }) {

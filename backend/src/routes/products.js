@@ -34,6 +34,7 @@ const listQuery = v.z.object({
   search: v.z.string().max(200).default(''),
   category: v.z.string().max(100).optional(),
   low: v.z.string().optional(),
+  branchId: v.id.optional(),
   page: v.id.default(1),
 });
 
