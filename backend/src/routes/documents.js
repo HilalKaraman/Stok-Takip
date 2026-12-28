@@ -35,6 +35,7 @@ const listQuery = v.z.object({
   kind: v.z.enum(KINDS).optional(),
   status: v.z.enum([...OPEN_STATUSES, 'tamamlandi', 'iptal']).optional(),
   branchId: v.id.optional(),
+  customerId: v.id.optional(),
   page: v.id.default(1),
 });
 
@@ -50,9 +51,9 @@ async function ownDocumentId(req) {
   return documentId;
 }
 
-// Satış geçmişi yöneticiye aittir; personel yalnızca servis işlerini listeler.
+// Genel satış geçmişi yöneticiye aittir; personel servis işlerini ve tek müşterinin geçmişini listeler.
 function limitHistoryToAdmin(req, res, next) {
-  if (req.query.kind === 'servis') return next();
+  if (req.query.kind === 'servis' || req.query.customerId) return next();
   requireAdmin(req, res, next);
 }
 

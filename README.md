@@ -19,7 +19,7 @@ Komut ilk girişte kullanılacak `admin` şifresini yazar. Girişten sonra **Aya
 2. Şube adlarını düzenleyin.
 3. Her şube için personel hesabı açın.
 
-**Personel** satış, servis, müşteri, mal kabul (yalnızca adet), transfer, sayım ve ürün ekleme yapar; rapor, kâr, alış fiyatı, stok hareketleri, satış geçmişi, giderler, sipariş listesi ve tedarikçiler yalnızca **yöneticiye** açıktır.
+**Personel** satış, servis, müşteri, mal kabul (yalnızca adet), transfer, sayım ve ürün ekleme yapar; rapor, kâr, alış fiyatı, stok hareketleri, genel satış geçmişi (müşteri kartındaki geçmiş hariç), giderler, sipariş listesi ve tedarikçiler yalnızca **yöneticiye** açıktır.
 
 Güncelleme: `git pull && ./kur.sh`
 

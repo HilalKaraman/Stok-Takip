@@ -444,6 +444,21 @@ test('yeniden başlatma şemayı ve verileri bozmaz', async () => {
   assert.deepEqual(await count(), first);
 });
 
+test('müşteri kartı yalnızca o müşterinin belgelerini listeler; personel de görür', async () => {
+  const addCustomer = async (name) => (await call(admin, 'POST', '/customers', { name })).body.id;
+  const [buyer, other] = [await addCustomer('Kart Sahibi'), await addCustomer('Başka Müşteri')];
+  for (const customerId of [buyer, other]) {
+    await call(admin, 'POST', '/documents', { kind: 'servis', branchId: BRANCH_A, customerId, lines: [] });
+  }
+  await call(admin, 'POST', '/users', { username: 'tezgah', password: 'sifre-1234', branchId: BRANCH_A });
+  const clerk = await login('tezgah', 'sifre-1234');
+  for (const session of [admin, clerk]) {
+    const history = await call(session, 'GET', `/documents?customerId=${buyer}`);
+    assert.equal(history.status, 200);
+    assert.deepEqual(history.body.items.map((d) => d.customerId), [buyer]);
+  }
+});
+
 test('personel günlük işleri yapar; hesap, geçmiş ve alış bilgisine erişemez', async () => {
   const account = { username: 'kasiyer', password: 'sifre-1234', branchId: BRANCH_B };
   await call(admin, 'POST', '/users', account);
